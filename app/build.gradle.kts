@@ -76,6 +76,9 @@ dependencies {
     // Coil
     implementation(libs.coil.compose)
 
+    // OSMDroid (OpenStreetMap - gratuito, sem API key)
+    implementation(libs.osmdroid.android)
+
     // Tests
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

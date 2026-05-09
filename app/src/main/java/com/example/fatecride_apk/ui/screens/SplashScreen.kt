@@ -1,6 +1,7 @@
 package com.example.fatecride_apk.ui.screens
 
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,9 +14,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.fatecride_apk.R
 import com.example.fatecride_apk.ui.theme.FatecBlue
 import com.example.fatecride_apk.ui.theme.FatecBlueDark
 import com.example.fatecride_apk.ui.theme.FatecOrange
@@ -94,22 +98,16 @@ fun SplashScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // Logo FR
-            Box(
+            // Logo
+            Image(
+                painter = painterResource(id = R.drawable.logo_fatecride),
+                contentDescription = "FatecRide Logo",
                 modifier = Modifier
                     .scale(scale)
-                    .size(120.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Color.White),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "FR",
-                    fontSize = 44.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = FatecBlue
-                )
-            }
+                    .size(160.dp)
+                    .clip(RoundedCornerShape(32.dp)),
+                contentScale = ContentScale.Fit
+            )
 
             Spacer(modifier = Modifier.height(24.dp))
 

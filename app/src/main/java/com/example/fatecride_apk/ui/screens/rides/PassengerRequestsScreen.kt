@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -127,7 +128,11 @@ fun PassengerRequestsScreen(
                             PassengerRequestCard(
                                 request = req,
                                 canCancel = req.status?.descricao == "pendente",
-                                onCancel = { rideViewModel.cancelRequest(token, req.id) }
+                                canRate = selectedTab == 1 && req.status?.descricao == "concluido",
+                                onCancel = { rideViewModel.cancelRequest(token, req.id) },
+                                onRate = { nota, comentario ->
+                                    rideViewModel.rateDriver(token, req.id, nota, comentario)
+                                }
                             )
                         }
                         item { Spacer(modifier = Modifier.height(16.dp)) }
@@ -142,8 +147,23 @@ fun PassengerRequestsScreen(
 fun PassengerRequestCard(
     request: PendingRequestResponse,
     canCancel: Boolean,
-    onCancel: () -> Unit
+    canRate: Boolean = false,
+    onCancel: () -> Unit,
+    onRate: (Int, String) -> Unit = { _, _ -> }
 ) {
+    var showRatingDialog by remember { mutableStateOf(false) }
+
+    if (showRatingDialog) {
+        RatingDialog(
+            driverName = request.carona?.motorista?.nome ?: "Motorista",
+            onDismiss = { showRatingDialog = false },
+            onConfirm = { nota, comentario ->
+                onRate(nota, comentario)
+                showRatingDialog = false
+            }
+        )
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -230,19 +250,89 @@ fun PassengerRequestCard(
                 }
             }
 
-            if (canCancel) {
+            if (canCancel || canRate) {
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedButton(
-                    onClick = onCancel,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = FatecRed),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Icon(Icons.Default.Cancel, null, Modifier.size(16.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Cancelar Solicitação")
+                if (canCancel) {
+                    OutlinedButton(
+                        onClick = onCancel,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = FatecRed),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Icon(Icons.Default.Cancel, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Cancelar Solicitação")
+                    }
+                }
+                if (canRate) {
+                    FilledTonalButton(
+                        onClick = { showRatingDialog = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Icon(Icons.Default.Star, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Avaliar Motorista")
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun RatingDialog(
+    driverName: String,
+    onDismiss: () -> Unit,
+    onConfirm: (Int, String) -> Unit
+) {
+    var selectedStars by remember { mutableIntStateOf(0) }
+    var comentario by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Avaliar Motorista") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Como foi a carona com $driverName?")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    (1..5).forEach { star ->
+                        IconButton(
+                            onClick = { selectedStars = star },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = if (star <= selectedStars) Icons.Default.Star else Icons.Outlined.Star,
+                                contentDescription = "$star estrelas",
+                                tint = if (star <= selectedStars) FatecOrange
+                                else MaterialTheme.colorScheme.onSurface.copy(0.3f),
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = comentario,
+                    onValueChange = { comentario = it },
+                    label = { Text("Comentário (opcional)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 4,
+                    shape = RoundedCornerShape(8.dp)
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(selectedStars, comentario) },
+                enabled = selectedStars > 0
+            ) { Text("Enviar") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        }
+    )
 }

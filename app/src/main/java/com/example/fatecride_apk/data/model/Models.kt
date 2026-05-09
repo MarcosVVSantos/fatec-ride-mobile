@@ -217,3 +217,45 @@ data class NearbyRideResponse(
     val status: StatusInfo?,
     val distancia: Double?
 )
+
+// ===================== RATING =====================
+
+data class ComentarioRequest(
+    val nota: Int,
+    val comentario: String
+)
+
+data class RatingResponse(
+    val media: Double
+)
+
+// ===================== SCHEDULING =====================
+
+data class AgendarDiaSemanaRequest(
+    val origem: LocationDTO,
+    val destino: LocationDTO,
+    @SerializedName("dia_semana") val diaSemana: String,
+    @SerializedName("hora_partida") val horaPartida: String,
+    @SerializedName("vagas_disponiveis") val vagasDisponiveis: Int,
+    @SerializedName("id_veiculo") val idVeiculo: Long
+)
+
+data class AgendarIntervaloDiasRequest(
+    val origem: LocationDTO,
+    val destino: LocationDTO,
+    @SerializedName("data_inicio") val dataInicio: String,
+    @SerializedName("data_fim") val dataFim: String,
+    @SerializedName("hora_partida") val horaPartida: String,
+    @SerializedName("vagas_disponiveis") val vagasDisponiveis: Int,
+    @SerializedName("id_veiculo") val idVeiculo: Long
+)
+
+// ===================== ADDRESS UPDATE =====================
+
+data class UpdateAddressRequest(
+    @SerializedName("id_cidade") val idCidade: Int,
+    val logradouro: String,
+    val numero: String,
+    val bairro: String,
+    val cep: String
+)

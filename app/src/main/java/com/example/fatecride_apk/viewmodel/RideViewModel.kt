@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 
 data class RideUiState(
     val isLoading: Boolean = false,
+    val isCepLoading: Boolean = false,
     val error: String? = null,
     val success: String? = null,
     val activeRides: List<RideResponse> = emptyList(),
@@ -179,6 +180,59 @@ class RideViewModel : ViewModel() {
                 }
                 .onFailure { e ->
                     _uiState.update { it.copy(error = e.message) }
+                }
+        }
+    }
+
+    fun fetchCep(cep: String, onResult: (ViaCepResponse) -> Unit) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isCepLoading = true) }
+            repository.getCep(cep.filter { it.isDigit() })
+                .onSuccess { result ->
+                    _uiState.update { it.copy(isCepLoading = false) }
+                    if (result.erro != true) onResult(result)
+                    else _uiState.update { it.copy(error = "CEP não encontrado") }
+                }
+                .onFailure { e ->
+                    _uiState.update { it.copy(isCepLoading = false, error = e.message) }
+                }
+        }
+    }
+
+    fun rateDriver(token: String, solicitacaoId: Long, nota: Int, comentario: String) {
+        viewModelScope.launch {
+            repository.rateDriver(token, solicitacaoId, ComentarioRequest(nota, comentario))
+                .onSuccess {
+                    _uiState.update { it.copy(success = "Avaliação enviada!") }
+                }
+                .onFailure { e ->
+                    _uiState.update { it.copy(error = e.message) }
+                }
+        }
+    }
+
+    fun scheduleByWeekday(token: String, request: AgendarDiaSemanaRequest) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            repository.scheduleByWeekday(token, request)
+                .onSuccess {
+                    _uiState.update { it.copy(isLoading = false, success = "Carona semanal agendada!") }
+                }
+                .onFailure { e ->
+                    _uiState.update { it.copy(isLoading = false, error = e.message) }
+                }
+        }
+    }
+
+    fun scheduleByDateRange(token: String, request: AgendarIntervaloDiasRequest) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            repository.scheduleByDateRange(token, request)
+                .onSuccess {
+                    _uiState.update { it.copy(isLoading = false, success = "Caronas agendadas!") }
+                }
+                .onFailure { e ->
+                    _uiState.update { it.copy(isLoading = false, error = e.message) }
                 }
         }
     }

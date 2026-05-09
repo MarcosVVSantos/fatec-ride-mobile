@@ -1,5 +1,11 @@
 package com.example.fatecride_apk.ui.screens.rides
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,16 +20,23 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.example.fatecride_apk.data.model.*
+import com.example.fatecride_apk.ui.components.MapMarker
+import com.example.fatecride_apk.ui.components.OsmMapView
 import com.example.fatecride_apk.ui.theme.FatecBlue
 import com.example.fatecride_apk.ui.theme.FatecGreen
 import com.example.fatecride_apk.ui.theme.FatecOrange
 import com.example.fatecride_apk.viewmodel.AuthViewModel
 import com.example.fatecride_apk.viewmodel.RideViewModel
+
+private const val DEFAULT_LAT = -23.4820
+private const val DEFAULT_LNG = -46.8479
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,15 +45,15 @@ fun SearchRidesScreen(
     rideViewModel: RideViewModel,
     onNavigateBack: () -> Unit
 ) {
+    val context = LocalContext.current
     val authState by authViewModel.uiState.collectAsState()
     val rideState by rideViewModel.uiState.collectAsState()
     val token = authState.token ?: return
 
-    var lat by remember { mutableStateOf("-23.4820") }
-    var lng by remember { mutableStateOf("-46.8479") }
+    var lat by remember { mutableDoubleStateOf(DEFAULT_LAT) }
+    var lng by remember { mutableDoubleStateOf(DEFAULT_LNG) }
     var showRequestDialog by remember { mutableStateOf<NearbyRideResponse?>(null) }
 
-    // Request dialog
     var reqOrigemLogradouro by remember { mutableStateOf("") }
     var reqOrigemNumero by remember { mutableStateOf("") }
     var reqOrigemBairro by remember { mutableStateOf("") }
@@ -58,7 +71,41 @@ fun SearchRidesScreen(
         }
     }
 
-    // Request ride dialog
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) getLastLocation(context)?.let { (la, lo) -> lat = la; lng = lo }
+    }
+
+    fun requestGpsLocation() {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+            == PackageManager.PERMISSION_GRANTED
+        ) {
+            getLastLocation(context)?.let { (la, lo) -> lat = la; lng = lo }
+        } else {
+            locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
+
+    val mapMarkers = remember(rideState.nearbyRides, lat, lng) {
+        buildList {
+            add(MapMarker(lat, lng, "Você", "Sua localização"))
+            rideState.nearbyRides.forEach { ride ->
+                ride.origem?.let { o ->
+                    add(
+                        MapMarker(
+                            lat = o.latitude,
+                            lon = o.longitude,
+                            title = ride.motorista?.nome ?: "Motorista",
+                            snippet = "${o.logradouro} → ${ride.destino?.logradouro ?: "FATEC"}"
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    // Diálogo de solicitação
     showRequestDialog?.let { ride ->
         AlertDialog(
             onDismissRequest = { showRequestDialog = null },
@@ -124,17 +171,17 @@ fun SearchRidesScreen(
                                 numero = reqOrigemNumero,
                                 bairro = reqOrigemBairro,
                                 cep = reqOrigemCep,
-                                latitude = lat.toDoubleOrNull() ?: -23.4820,
-                                longitude = lng.toDoubleOrNull() ?: -46.8479,
-                                idCidade = 3513
+                                latitude = lat,
+                                longitude = lng,
+                                idCidade = ride.destino?.cidade?.id ?: 3513
                             ),
                             destino = LocationDTO(
                                 logradouro = ride.destino?.logradouro ?: "FATEC Cotia",
                                 numero = ride.destino?.numero ?: "1601",
                                 bairro = ride.destino?.bairro ?: "Jardim Primavera",
                                 cep = ride.destino?.cep ?: "06716-270",
-                                latitude = ride.destino?.latitude ?: -23.4820,
-                                longitude = ride.destino?.longitude ?: -46.8479,
+                                latitude = ride.destino?.latitude ?: DEFAULT_LAT,
+                                longitude = ride.destino?.longitude ?: DEFAULT_LNG,
                                 idCidade = ride.destino?.cidade?.id ?: 3513
                             )
                         )
@@ -173,80 +220,87 @@ fun SearchRidesScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // Search bar
+            // Mapa OpenStreetMap
+            Box(modifier = Modifier.fillMaxWidth().height(220.dp)) {
+                OsmMapView(
+                    modifier = Modifier.fillMaxSize(),
+                    centerLat = lat,
+                    centerLon = lng,
+                    zoom = 13.0,
+                    markers = mapMarkers
+                )
+            }
+
+            // Controles de busca
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                shape = RoundedCornerShape(16.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(12.dp),
                 elevation = CardDefaults.cardElevation(4.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Sua localização",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = lat,
-                            onValueChange = { lat = it },
-                            label = { Text("Latitude") },
-                            modifier = Modifier.weight(1f),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            shape = RoundedCornerShape(8.dp)
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilledTonalIconButton(onClick = { requestGpsLocation() }) {
+                        Icon(Icons.Default.MyLocation, "Usar GPS")
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Localização atual",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(0.6f)
                         )
-                        OutlinedTextField(
-                            value = lng,
-                            onValueChange = { lng = it },
-                            label = { Text("Longitude") },
-                            modifier = Modifier.weight(1f),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            shape = RoundedCornerShape(8.dp)
+                        Text(
+                            "%.4f, %.4f".format(lat, lng),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium
                         )
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
                     Button(
-                        onClick = {
-                            rideViewModel.searchNearbyRides(
-                                token,
-                                lat.toDoubleOrNull() ?: -23.4820,
-                                lng.toDoubleOrNull() ?: -46.8479
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(8.dp),
-                        enabled = !rideState.isLoading
+                        onClick = { rideViewModel.searchNearbyRides(token, lat, lng) },
+                        enabled = !rideState.isLoading,
+                        shape = RoundedCornerShape(8.dp)
                     ) {
                         if (rideState.isLoading) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
                         } else {
                             Icon(Icons.Default.Search, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Buscar Caronas Próximas")
+                            Spacer(Modifier.width(4.dp))
+                            Text("Buscar")
                         }
                     }
                 }
             }
 
-            // Results
+            // Resultados
             if (rideState.nearbyRides.isEmpty() && !rideState.isLoading) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.SearchOff, null,
+                        Icon(
+                            Icons.Default.SearchOff, null,
                             modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.onSurface.copy(0.3f))
+                            tint = MaterialTheme.colorScheme.onSurface.copy(0.3f)
+                        )
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("Nenhuma carona encontrada",
-                            color = MaterialTheme.colorScheme.onSurface.copy(0.5f))
-                        Text("Tente buscar para ver caronas disponíveis",
+                        Text(
+                            "Nenhuma carona encontrada",
+                            color = MaterialTheme.colorScheme.onSurface.copy(0.5f)
+                        )
+                        Text(
+                            "Use o GPS e toque em Buscar",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(0.4f))
+                            color = MaterialTheme.colorScheme.onSurface.copy(0.4f)
+                        )
                     }
                 }
             } else {
@@ -276,6 +330,21 @@ fun SearchRidesScreen(
     }
 }
 
+private fun getLastLocation(context: Context): Pair<Double, Double>? {
+    val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    return try {
+        listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+            .mapNotNull {
+                @Suppress("MissingPermission")
+                lm.getLastKnownLocation(it)
+            }
+            .maxByOrNull { it.time }
+            ?.let { it.latitude to it.longitude }
+    } catch (e: SecurityException) {
+        null
+    }
+}
+
 @Composable
 fun NearbyRideCard(
     ride: NearbyRideResponse,
@@ -287,7 +356,7 @@ fun NearbyRideCard(
         elevation = CardDefaults.cardElevation(4.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // Driver info
+            // Info do motorista
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
@@ -334,7 +403,7 @@ fun NearbyRideCard(
             Divider()
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Route
+            // Rota
             Row(verticalAlignment = Alignment.Top) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -363,20 +432,28 @@ fun NearbyRideCard(
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Schedule, null, Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.onSurface.copy(0.5f))
+                    Icon(
+                        Icons.Default.Schedule, null, Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(0.5f)
+                    )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(ride.dataHora?.take(16) ?: "—",
+                    Text(
+                        ride.dataHora?.take(16) ?: "—",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(0.5f))
+                        color = MaterialTheme.colorScheme.onSurface.copy(0.5f)
+                    )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.EventSeat, null, Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.onSurface.copy(0.5f))
+                    Icon(
+                        Icons.Default.EventSeat, null, Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(0.5f)
+                    )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("${ride.vagasDisponiveis} vagas",
+                    Text(
+                        "${ride.vagasDisponiveis} vagas",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(0.5f))
+                        color = MaterialTheme.colorScheme.onSurface.copy(0.5f)
+                    )
                 }
             }
 

@@ -108,10 +108,17 @@ fun CreateRideScreen(
                     singleLine = true,
                     shape = RoundedCornerShape(10.dp),
                     trailingIcon = {
-                        IconButton(onClick = {
-                            // buscar CEP
-                        }) {
-                            Icon(Icons.Default.Search, null)
+                        if (rideState.isCepLoading) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else {
+                            IconButton(onClick = {
+                                rideViewModel.fetchCep(origemCep) { result ->
+                                    result.logradouro?.let { origemLogradouro = it }
+                                    result.bairro?.let { origemBairro = it }
+                                }
+                            }) {
+                                Icon(Icons.Default.Search, "Buscar CEP")
+                            }
                         }
                     }
                 )
@@ -176,7 +183,21 @@ fun CreateRideScreen(
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    trailingIcon = {
+                        if (rideState.isCepLoading) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else {
+                            IconButton(onClick = {
+                                rideViewModel.fetchCep(destinoCep) { result ->
+                                    result.logradouro?.let { destinoLogradouro = it }
+                                    result.bairro?.let { destinoBairro = it }
+                                }
+                            }) {
+                                Icon(Icons.Default.Search, "Buscar CEP")
+                            }
+                        }
+                    }
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

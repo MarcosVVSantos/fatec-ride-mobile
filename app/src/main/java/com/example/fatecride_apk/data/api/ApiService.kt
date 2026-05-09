@@ -155,4 +155,39 @@ interface ApiService {
 
     @GET("address")
     suspend fun getUserAddresses(@Header("Authorization") token: String): Response<List<UserAddressResponse>>
+
+    @PUT("address/{id}")
+    suspend fun updateUserAddress(
+        @Header("Authorization") token: String,
+        @Path("id") id: Long,
+        @Body request: UpdateAddressRequest
+    ): Response<UserAddressResponse>
+
+    // ===================== RATING =====================
+
+    @POST("comentar/{id_solicitacao}")
+    suspend fun rateDriver(
+        @Header("Authorization") token: String,
+        @Path("id_solicitacao") solicitacaoId: Long,
+        @Body request: ComentarioRequest
+    ): Response<Any>
+
+    @GET("comentar/{id_motorista}")
+    suspend fun getDriverRating(
+        @Path("id_motorista") motoristaId: Long
+    ): Response<RatingResponse>
+
+    // ===================== SCHEDULING =====================
+
+    @POST("agendarDiaSemana")
+    suspend fun scheduleByWeekday(
+        @Header("Authorization") token: String,
+        @Body request: AgendarDiaSemanaRequest
+    ): Response<Any>
+
+    @POST("agendarIntervaloDias")
+    suspend fun scheduleByDateRange(
+        @Header("Authorization") token: String,
+        @Body request: AgendarIntervaloDiasRequest
+    ): Response<Any>
 }

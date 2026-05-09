@@ -83,5 +83,15 @@ class AuthRepository(private val tokenManager: TokenManager) {
         }
     }
 
+    suspend fun getUserAddresses(token: String): Result<List<UserAddressResponse>> {
+        return try {
+            val response = api.getUserAddresses(token)
+            if (response.isSuccessful) Result.success(response.body() ?: emptyList())
+            else Result.failure(Exception("Erro ao buscar endereços"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun logout() = tokenManager.clearSession()
 }

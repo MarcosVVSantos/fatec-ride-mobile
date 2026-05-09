@@ -60,12 +60,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun loadReferenceData() {
         viewModelScope.launch {
-            repository.getCourses().onSuccess { courses ->
-                _uiState.update { it.copy(courses = courses) }
-            }
-            repository.getGenders().onSuccess { genders ->
-                _uiState.update { it.copy(genders = genders) }
-            }
+            launch { repository.getCourses().onSuccess { c -> _uiState.update { it.copy(courses = c) } } }
+            launch { repository.getGenders().onSuccess { g -> _uiState.update { it.copy(genders = g) } } }
         }
     }
 

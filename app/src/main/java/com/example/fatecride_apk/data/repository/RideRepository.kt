@@ -139,4 +139,56 @@ class RideRepository {
             Result.failure(e)
         }
     }
+
+    suspend fun searchLocation(address: String): Result<List<OpenStreetMapItem>> {
+        return try {
+            val response = api.searchLocation(address)
+            if (response.isSuccessful) Result.success(response.body() ?: emptyList())
+            else Result.failure(Exception("Local não encontrado"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // Rating
+    suspend fun rateDriver(token: String, solicitacaoId: Long, request: ComentarioRequest): Result<Unit> {
+        return try {
+            val response = api.rateDriver(token, solicitacaoId, request)
+            if (response.isSuccessful) Result.success(Unit)
+            else Result.failure(Exception("Erro ao enviar avaliação"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun getDriverRating(motoristaId: Long): Result<Double> {
+        return try {
+            val response = api.getDriverRating(motoristaId)
+            if (response.isSuccessful) Result.success(response.body()?.media ?: 0.0)
+            else Result.failure(Exception("Erro ao buscar avaliação"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // Scheduling
+    suspend fun scheduleByWeekday(token: String, request: AgendarDiaSemanaRequest): Result<Unit> {
+        return try {
+            val response = api.scheduleByWeekday(token, request)
+            if (response.isSuccessful) Result.success(Unit)
+            else Result.failure(Exception("Erro ao agendar carona semanal"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun scheduleByDateRange(token: String, request: AgendarIntervaloDiasRequest): Result<Unit> {
+        return try {
+            val response = api.scheduleByDateRange(token, request)
+            if (response.isSuccessful) Result.success(Unit)
+            else Result.failure(Exception("Erro ao agendar caronas"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }
